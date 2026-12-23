@@ -17,6 +17,21 @@ test('landing page: both languages, title, share image, no test claims', async (
   expect(errors).toEqual([]);
 });
 
+test('landing demo: collecting a fee lowers the due and makes a receipt; the slider picks a plan', async ({ page }) => {
+  await page.goto('/en');
+  const due = page.getByTestId('demo-due'), receipt = page.getByTestId('demo-receipt');
+  await expect(due).toHaveText('৳8,550');
+  await page.getByRole('button', { name: 'Collect fee from Imran Kabir' }).click();
+  await expect(due).toHaveText('৳5,550');
+  await expect(receipt).toContainText('125');
+  await expect(receipt).toContainText('Imran Kabir');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(due).toHaveText('৳8,550');
+  await page.getByRole('button', { name: 'Nayeem Islam Present' }).click();
+  await expect(page.getByText('3 present, 2 absent')).toBeVisible();
+  for (const [n, plan] of [['100', 'Small'], ['300', 'Standard'], ['310', 'Plus']] as const) { await page.getByLabel('How many students').fill(n); await expect(page.locator('[data-on=true] h3')).toHaveText(plan); }
+});
+
 const sizes = [[320, 568, 'bn'], [360, 780, 'en'], [430, 932, 'bn'], [844, 390, 'bn'], [768, 1024, 'en'], [1024, 768, 'bn'], [1366, 768, 'en'], [1920, 1080, 'bn']] as const;
 for (const [width, height, lang] of sizes) test(`every page fits ${width}x${height} (${lang}), with no console errors`, async ({ page }) => {
   const errors = watch(page);
