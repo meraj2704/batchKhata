@@ -1,0 +1,40 @@
+{
+  "name": "@batchkhata/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit",
+    "e2e:build": "API_URL=http://localhost:4110 next build",
+    "e2e": "pnpm e2e:build && playwright test",
+    "e2e:speed": "pnpm e2e:build && SPEED=1 playwright test speed",
+    "e2e:shots": "pnpm e2e:build && SHOTS=1 playwright test shots"
+  },
+  "dependencies": {
+    "@batchkhata/shared": "workspace:*",
+    "@fontsource-variable/anek-bangla": "5.3.1",
+    "@tanstack/react-query": "5.108.9",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "html-to-image": "2.3.3",
+    "lucide-react": "1.95.0",
+    "next": "16.5.3",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sonner": "2.0.8",
+    "tailwind-merge": "3.7.3",
+    "tw-animate-css": "1.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  }
+}

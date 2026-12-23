@@ -1,0 +1,63 @@
+# Production and staging. One env file each, so they never share data:
+#   docker compose -p batchkhata         --env-file infra/.env.production -f infra/compose.yml up -d --build --wait
+#   docker compose -p batchkhata-staging --env-file infra/.env.staging    -f infra/compose.yml up -d --build --wait
+x-api: &api
+  build: { context: .., target: api }
+  environment: &api-env
+    NODE_ENV: production
+    STAGING: ${STAGING:-false}
+    PORT: "4100"
+    DATABASE_URL: postgresql://batchkhata:${POSTGRES_PASSWORD:?}@db:5432/batchkhata
+    REDIS_URL: redis://redis:6379/0
+    WEB_URL: ${WEB_URL:?}
+    SMS_PROVIDER: ${SMS_PROVIDER:-dummy}
+    SMSNETBD_API_KEY: ${SMSNETBD_API_KEY:-}
+    SMSNETBD_SENDER_ID: ${SMSNETBD_SENDER_ID:-}
+    SMS_HTTP_URL: ${SMS_HTTP_URL:-}
+    SMS_HTTP_TOKEN: ${SMS_HTTP_TOKEN:-}
+    SMS_WEBHOOK_SECRET: ${SMS_WEBHOOK_SECRET:-}
+    MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+    SMTP_URL: ${SMTP_URL:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+  logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: batchkhata, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?}", POSTGRES_DB: batchkhata }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U batchkhata"], interval: 5s, retries: 20 }
+    logging: *logging
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+    logging: *logging
+  migrate:
+    <<: *api
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    <<: *api
+    restart: unless-stopped
+    ports: ["127.0.0.1:${API_PORT:-4100}:4100"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+  web:
+    build:
+      context: ..
+      target: web
+      args:
+        NEXT_PUBLIC_SITE_URL: ${WEB_URL:?}
+        NEXT_PUBLIC_WHATSAPP: ${CONTACT_WHATSAPP:-}
+        NEXT_PUBLIC_PHONE: ${CONTACT_PHONE:-}
+        NEXT_PUBLIC_BKASH: ${CONTACT_BKASH:-}
+        NEXT_PUBLIC_SMS_LIVE: ${SMS_LIVE:-false}
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-3100}:3100"]
+    logging: *logging
+volumes: { db: {}, redis: {} }

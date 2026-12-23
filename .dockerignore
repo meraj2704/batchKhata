@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/.env
+**/.env.*
+**/test-results
+**/generated
+**/*.tsbuildinfo
+backups
+docs
+*.pdf
+.git

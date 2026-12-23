@@ -1,0 +1,13 @@
+node_modules
+dist
+.next
+.env
+.env.*
+!.env.example
+!.env.staging.example
+!.env.production.example
+*.tsbuildinfo
+apps/api/src/generated
+test-results
+playwright-report
+backups

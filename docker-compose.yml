@@ -1,0 +1,14 @@
+# Local development services only.
+name: batchkhata-dev
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: batchkhata, POSTGRES_PASSWORD: batchkhata, POSTGRES_DB: batchkhata }
+    ports: ["127.0.0.1:5442:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U batchkhata"], interval: 2s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6389:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, retries: 20 }
+volumes: { db: {} }

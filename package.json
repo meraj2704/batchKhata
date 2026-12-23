@@ -1,0 +1,15 @@
+{
+  "name": "batchkhata",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "infra": "docker compose up -d --wait",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --parallel test",
+    "dev": "pnpm --filter @batchkhata/shared build && pnpm -r --parallel dev",
+    "db:migrate": "pnpm --filter @batchkhata/api db:migrate",
+    "e2e": "pnpm --filter @batchkhata/web e2e"
+  }
+}

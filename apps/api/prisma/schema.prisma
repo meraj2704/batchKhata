@@ -1,0 +1,558 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ASSISTANT
+  TEACHER
+}
+enum Plan {
+  SMALL
+  STANDARD
+  PLUS
+}
+enum StudentStatus {
+  ACTIVE
+  LEFT
+  DELETED
+}
+enum DueStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  WRITTEN_OFF
+}
+enum DueKind {
+  MONTHLY
+  OPENING
+}
+enum PaymentKind {
+  PAYMENT
+  REVERSAL
+}
+enum Method {
+  CASH
+  BKASH
+  NAGAD
+  BANK
+}
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+enum SmsType {
+  ABSENCE
+  RECEIPT
+  REMINDER
+  RESULT
+  NOTICE
+}
+enum SmsStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+  NO_BALANCE
+  CANCELLED
+}
+enum LedgerReason {
+  TOPUP
+  TRIAL
+  CHARGE
+  REFUND
+  ADJUST
+}
+
+// ---- Platform level -------------------------------------------------------
+
+model User {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String
+  phone           String    @unique
+  email           String    @unique
+  passwordHash    String
+  phoneVerifiedAt DateTime?
+  isPlatformAdmin Boolean   @default(false)
+  canCreateCentre Boolean   @default(false)
+  termsAcceptedAt DateTime
+  createdAt       DateTime  @default(now())
+  members         Member[]
+  sessions        Session[]
+  tokens          Token[]
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tokenHash  String   @unique
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  centreId   String?  @db.Uuid
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// One-time links and codes for existing users.
+model Token {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  kind      String // RESET, PHONE
+  tokenHash String
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  @@index([tokenHash])
+  @@index([userId, kind])
+  @@map("tokens")
+}
+
+/// Accounts exist only after the email link is opened, so nobody can block another person's phone or email.
+model PendingSignup {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  name         String
+  phone        String
+  email        String
+  passwordHash String
+  tokenHash    String   @unique
+  invitationId String?  @db.Uuid
+  waitlistId   String?  @db.Uuid
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  @@map("pending_signups")
+}
+
+model WaitlistEntry {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String
+  phone           String
+  email           String    @unique
+  centreName      String
+  area            String
+  students        Int
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  joinedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  @@map("waitlist_entries")
+}
+
+model PlatformSettings {
+  id            Int    @id @default(1)
+  signupMode    String @default("WAITLIST")
+  trialSmsPaisa Int    @default(1500)
+  @@map("platform_settings")
+}
+
+// ---- Tenant level: every table carries centreId ---------------------------
+
+model Centre {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  name               String
+  smsName            String
+  area               String
+  address            String?
+  phone              String?
+  plan               Plan
+  trialEndsAt        DateTime
+  paidUntil          DateTime?
+  suspendedAt        DateTime?
+  suspendReason      String?
+  smsBalancePaisa    Int       @default(0)
+  lowBalancePaisa    Int       @default(3000)
+  smsLang            String    @default("bn")
+  autoAbsenceSms     Boolean   @default(true)
+  autoReceiptSms     Boolean   @default(true)
+  guardianConsentAt  DateTime
+  guardianConsentBy  String    @db.Uuid
+  receiptSeq         Int       @default(0)
+  studentSeq         Int       @default(0)
+  createdAt          DateTime  @default(now())
+  members            Member[]
+  invitations        Invitation[]
+  guardians          Guardian[]
+  students           Student[]
+  batches            Batch[]
+  enrolments         Enrolment[]
+  dues               Due[]
+  payments           Payment[]
+  paymentItems       PaymentItem[]
+  attendanceSessions AttendanceSession[]
+  attendance         Attendance[]
+  exams              Exam[]
+  marks              Mark[]
+  smsMessages        SmsMessage[]
+  smsLedger          SmsLedger[]
+  smsTemplates       SmsTemplate[]
+  subscriptions      Subscription[]
+  auditLogs          AuditLog[]
+  noticesSent        NoticeSent[]
+  @@map("centres")
+}
+
+model Member {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  centreId  String    @db.Uuid
+  centre    Centre    @relation(fields: [centreId], references: [id])
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id])
+  role      Role
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  batches   Batch[]
+  collected Payment[] @relation("collector")
+  recorded  Payment[] @relation("recorder")
+  @@unique([centreId, userId])
+  @@unique([centreId, id])
+  @@map("members")
+}
+
+model Invitation {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  centreId   String    @db.Uuid
+  centre     Centre    @relation(fields: [centreId], references: [id])
+  name       String
+  role       Role
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  @@index([centreId])
+  @@map("invitations")
+}
+
+model Guardian {
+  id       String    @id @default(uuid(7)) @db.Uuid
+  centreId String    @db.Uuid
+  centre   Centre    @relation(fields: [centreId], references: [id])
+  name     String?
+  phone    String
+  students Student[]
+  @@unique([centreId, id])
+  @@index([centreId, phone])
+  @@map("guardians")
+}
+
+model Student {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  centreId   String        @db.Uuid
+  centre     Centre        @relation(fields: [centreId], references: [id])
+  no         Int
+  name       String?
+  className  String?
+  school     String?
+  guardianId String?       @db.Uuid
+  guardian   Guardian?     @relation(fields: [centreId, guardianId], references: [centreId, id], onDelete: Restrict)
+  smsOptOut  Boolean       @default(false)
+  status     StudentStatus @default(ACTIVE)
+  isSample   Boolean       @default(false)
+  joinedOn   DateTime      @db.Date
+  createdAt  DateTime      @default(now())
+  enrolments Enrolment[]
+  dues       Due[]
+  payments   Payment[]
+  attendance Attendance[]
+  marks      Mark[]
+  @@unique([centreId, id])
+  @@unique([centreId, no])
+  @@index([centreId, status])
+  @@map("students")
+}
+
+model Batch {
+  id         String              @id @default(uuid(7)) @db.Uuid
+  centreId   String              @db.Uuid
+  centre     Centre              @relation(fields: [centreId], references: [id])
+  name       String
+  subject    String
+  teacherId  String?             @db.Uuid
+  teacher    Member?             @relation(fields: [centreId, teacherId], references: [centreId, id], onDelete: Restrict)
+  days       String[]
+  startTime  String?
+  endTime    String?
+  feePaisa   Int
+  archivedAt DateTime?
+  isSample   Boolean             @default(false)
+  createdAt  DateTime            @default(now())
+  enrolments Enrolment[]
+  dues       Due[]
+  sessions   AttendanceSession[]
+  exams      Exam[]
+  @@unique([centreId, id])
+  @@map("batches")
+}
+
+model Enrolment {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  centreId       String    @db.Uuid
+  centre         Centre    @relation(fields: [centreId], references: [id])
+  studentId      String    @db.Uuid
+  student        Student   @relation(fields: [centreId, studentId], references: [centreId, id])
+  batchId        String    @db.Uuid
+  batch          Batch     @relation(fields: [centreId, batchId], references: [centreId, id])
+  startDate      DateTime  @db.Date
+  endDate        DateTime? @db.Date
+  endReason      String?
+  billFromMonth  String    @db.Char(7)
+  discountPaisa  Int       @default(0)
+  discountReason String?
+  createdAt      DateTime  @default(now())
+  dues           Due[]
+  @@unique([centreId, id])
+  @@index([centreId, batchId])
+  @@index([centreId, studentId])
+  @@map("enrolments")
+}
+
+model Due {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  centreId        String        @db.Uuid
+  centre          Centre        @relation(fields: [centreId], references: [id])
+  enrolmentId     String        @db.Uuid
+  enrolment       Enrolment     @relation(fields: [centreId, enrolmentId], references: [centreId, id])
+  studentId       String        @db.Uuid
+  student         Student       @relation(fields: [centreId, studentId], references: [centreId, id])
+  batchId         String        @db.Uuid
+  batch           Batch         @relation(fields: [centreId, batchId], references: [centreId, id])
+  month           String        @db.Char(7)
+  kind            DueKind       @default(MONTHLY)
+  feePaisa        Int
+  discountPaisa   Int           @default(0)
+  amountPaisa     Int
+  paidPaisa       Int           @default(0)
+  writtenOffPaisa Int           @default(0)
+  status          DueStatus     @default(UNPAID)
+  createdAt       DateTime      @default(now())
+  items           PaymentItem[]
+  @@unique([centreId, id])
+  @@unique([enrolmentId, month])
+  @@unique([studentId, batchId, month])
+  @@index([centreId, month])
+  @@index([centreId, studentId])
+  @@map("dues")
+}
+
+/// Append only. A correction is a new REVERSAL row with a negative amount.
+model Payment {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  centreId          String        @db.Uuid
+  centre            Centre        @relation(fields: [centreId], references: [id])
+  studentId         String        @db.Uuid
+  student           Student       @relation(fields: [centreId, studentId], references: [centreId, id])
+  receiptNo         Int
+  kind              PaymentKind   @default(PAYMENT)
+  amountPaisa       Int
+  method            Method
+  trxId             String?
+  note              String?
+  collectedById     String        @db.Uuid
+  collectedBy       Member        @relation("collector", fields: [centreId, collectedById], references: [centreId, id])
+  recordedById      String        @db.Uuid
+  recordedBy        Member        @relation("recorder", fields: [centreId, recordedById], references: [centreId, id])
+  reversesId        String?       @unique @db.Uuid
+  reverses          Payment?      @relation("reversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy        Payment?      @relation("reversal")
+  idempotencyKey    String        @db.Uuid
+  dueAfterPaisa     Int
+  advanceAfterPaisa Int
+  createdAt         DateTime
+  items             PaymentItem[]
+  @@unique([centreId, id])
+  @@unique([centreId, receiptNo])
+  @@unique([centreId, idempotencyKey])
+  @@index([centreId, createdAt])
+  @@index([centreId, studentId])
+  @@index([centreId, method, trxId])
+  @@map("payments")
+}
+
+/// Append only. Which payment settled which due. Negative rows give money back.
+model PaymentItem {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  centreId    String   @db.Uuid
+  centre      Centre   @relation(fields: [centreId], references: [id])
+  paymentId   String   @db.Uuid
+  payment     Payment  @relation(fields: [centreId, paymentId], references: [centreId, id])
+  dueId       String   @db.Uuid
+  due         Due      @relation(fields: [centreId, dueId], references: [centreId, id])
+  amountPaisa Int
+  createdAt   DateTime @default(now())
+  @@index([centreId, paymentId])
+  @@index([centreId, dueId])
+  @@map("payment_items")
+}
+
+model AttendanceSession {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  centreId    String       @db.Uuid
+  centre      Centre       @relation(fields: [centreId], references: [id])
+  batchId     String       @db.Uuid
+  batch       Batch        @relation(fields: [centreId, batchId], references: [centreId, id])
+  date        DateTime     @db.Date
+  markedAt    DateTime
+  confirmedAt DateTime
+  confirmedBy String       @db.Uuid
+  records     Attendance[]
+  @@unique([centreId, id])
+  @@unique([batchId, date])
+  @@index([centreId, date])
+  @@map("attendance_sessions")
+}
+
+model Attendance {
+  centreId  String            @db.Uuid
+  centre    Centre            @relation(fields: [centreId], references: [id])
+  sessionId String            @db.Uuid
+  session   AttendanceSession @relation(fields: [centreId, sessionId], references: [centreId, id], onDelete: Cascade)
+  studentId String            @db.Uuid
+  student   Student           @relation(fields: [centreId, studentId], references: [centreId, id])
+  status    AttendanceStatus
+  @@id([sessionId, studentId])
+  @@index([centreId, studentId])
+  @@map("attendance")
+}
+
+model Exam {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  centreId  String   @db.Uuid
+  centre    Centre   @relation(fields: [centreId], references: [id])
+  batchId   String   @db.Uuid
+  batch     Batch    @relation(fields: [centreId, batchId], references: [centreId, id])
+  name      String
+  date      DateTime @db.Date
+  fullMarks Int
+  createdAt DateTime @default(now())
+  marks     Mark[]
+  @@unique([centreId, id])
+  @@index([centreId, batchId])
+  @@map("exams")
+}
+
+model Mark {
+  centreId  String   @db.Uuid
+  centre    Centre   @relation(fields: [centreId], references: [id])
+  examId    String   @db.Uuid
+  exam      Exam     @relation(fields: [centreId, examId], references: [centreId, id], onDelete: Cascade)
+  studentId String   @db.Uuid
+  student   Student  @relation(fields: [centreId, studentId], references: [centreId, id])
+  /// null = absent from the exam
+  marks     Decimal? @db.Decimal(6, 2)
+  @@id([examId, studentId])
+  @@index([centreId, studentId])
+  @@map("marks")
+}
+
+model SmsMessage {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  centreId      String      @db.Uuid
+  centre        Centre      @relation(fields: [centreId], references: [id])
+  studentId     String?     @db.Uuid
+  type          SmsType
+  recipient     String
+  text          String
+  parts         Int
+  costPaisa     Int
+  status        SmsStatus
+  testMode      Boolean
+  isSample      Boolean     @default(false)
+  dedupeKey     String
+  attempts      Int         @default(0)
+  nextAttemptAt DateTime
+  claimedAt     DateTime?
+  providerId    String?
+  error         String?
+  createdById   String?     @db.Uuid
+  createdAt     DateTime    @default(now())
+  sentAt        DateTime?
+  ledger        SmsLedger[]
+  @@unique([centreId, id])
+  @@unique([centreId, dedupeKey])
+  @@index([status, nextAttemptAt])
+  @@index([centreId, createdAt])
+  @@index([providerId])
+  @@map("sms_messages")
+}
+
+model SmsLedger {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  centreId     String       @db.Uuid
+  centre       Centre       @relation(fields: [centreId], references: [id])
+  amountPaisa  Int
+  balanceAfter Int
+  reason       LedgerReason
+  note         String?
+  messageId    String?      @db.Uuid
+  message      SmsMessage?  @relation(fields: [centreId, messageId], references: [centreId, id], onDelete: Restrict)
+  key          String
+  createdAt    DateTime     @default(now())
+  @@unique([centreId, key])
+  @@index([centreId, createdAt])
+  @@map("sms_ledger")
+}
+
+model SmsTemplate {
+  centreId String  @db.Uuid
+  centre   Centre  @relation(fields: [centreId], references: [id])
+  type     SmsType
+  text     String
+  @@id([centreId, type])
+  @@map("sms_templates")
+}
+
+model Subscription {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  centreId    String   @db.Uuid
+  centre      Centre   @relation(fields: [centreId], references: [id])
+  plan        Plan
+  startsAt    DateTime
+  endsAt      DateTime
+  amountPaisa Int
+  method      Method
+  trxId       String?
+  note        String?
+  key         String   @unique @db.Uuid
+  recordedBy  String   @db.Uuid
+  createdAt   DateTime @default(now())
+  @@index([centreId])
+  @@map("subscriptions")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  centreId   String   @db.Uuid
+  centre     Centre   @relation(fields: [centreId], references: [id])
+  actorId    String?  @db.Uuid
+  actorName  String
+  action     String
+  entity     String
+  entityId   String?
+  studentId  String?  @db.Uuid
+  oldValue   Json?
+  newValue   Json?
+  createdAt  DateTime @default(now())
+  @@index([centreId, createdAt])
+  @@index([centreId, studentId])
+  @@map("audit_logs")
+}
+
+/// Remembers one-off emails and warnings so a job that runs twice sends once.
+model NoticeSent {
+  centreId  String   @db.Uuid
+  centre    Centre   @relation(fields: [centreId], references: [id])
+  key       String
+  createdAt DateTime @default(now())
+  @@id([centreId, key])
+  @@map("notices_sent")
+}

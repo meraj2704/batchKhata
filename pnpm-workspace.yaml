@@ -1,0 +1,27 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  '@prisma/engines': true
+  prisma: true
+  '@prisma/client': true
+  '@swc/core': true
+  esbuild: true
+  sharp: true
+  msgpackr-extract: true
+  '@nestjs/core': true
+  unrs-resolver: true
+minimumReleaseAgeExclude:
+  - '@nestjs/common@12.7.6'
+  - '@nestjs/core@12.7.6'
+  - '@nestjs/platform-express@12.7.6'
+  - '@nestjs/testing@12.7.6'
+  - html-to-image@2.3.3
+  - lucide-react@1.95.0
+  - nodemailer@11.1.0
+# Security fixes in packages that ours pull in. Remove when exceljs and prisma ship them.
+overrides:
+  'exceljs>uuid': ^11.1.1
+  'exceljs>unzipper': ^0.12.5
+  'prisma>mysql2': ^3.25.0
+  '@prisma/config>effect': ^3.22.1
