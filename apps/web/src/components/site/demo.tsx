@@ -1,7 +1,8 @@
 'use client';
-import { Check, RotateCcw, WifiOff } from 'lucide-react';
+import { Banknote, BookOpen, CalendarCheck, Check, ClipboardList, House, MessageSquare, RotateCcw, Users, WifiOff } from 'lucide-react';
 import { useState } from 'react';
 import { formatTaka, PLAN_KEYS, PLANS, planFor, toBnDigits, type Lang } from '@batchkhata/shared/client';
+import { Mark } from '@/components/app/logo';
 import { cn } from '@/lib/utils';
 
 /** Invented students, the same idea as the sample data inside the app. */
@@ -11,6 +12,8 @@ const PEOPLE = [
   { n: ['জান্নাতুল ফেরদৌস', 'Jannatul Ferdous'], months: 1, p: 180_000, c: 'bg-[#ffeedd] text-[#8a4a08]' },
   { n: ['নাঈম ইসলাম', 'Nayeem Islam'], months: 1, p: 150_000, c: 'bg-[#fde7ef] text-[#8d2350]' },
 ];
+/** The same menu icons as the real app, for the look of the window. */
+const RAIL = [House, BookOpen, CalendarCheck, Users, ClipboardList, Banknote, MessageSquare];
 const LAST = { n: ['সাদিয়া ইসলাম', 'Sadia Islam'], months: 1, p: 120_000 };
 const BEFORE = 1_845_000;
 const FIRST_RECEIPT = 124;
@@ -30,11 +33,12 @@ export function DuesDemo({ lang }: { lang: Lang }) {
   const no = FIRST_RECEIPT + paid.length;
   const months = (m: number) => (m === 2 ? t('নভেম্বর, ডিসেম্বর', 'November, December') : t('ডিসেম্বর', 'December'));
   return (
-    <div className="grid overflow-hidden rounded-2xl bg-card text-left shadow-[0_30px_80px_-20px_rgb(8_18_66/0.55)] lg:grid-cols-[1fr_21rem]" data-testid="demo">
+    <div className="grid overflow-hidden rounded-2xl bg-card text-left shadow-[0_30px_80px_-20px_rgb(8_18_66/0.55)] lg:grid-cols-[4.5rem_1fr_20rem]" data-testid="demo">
+      <div aria-hidden className="flex flex-col items-center gap-1.5 border-r py-5 max-lg:hidden"><Mark className="mb-3 size-8" />{RAIL.map((I, k) => <span key={k} className={cn('grid size-11 place-items-center rounded-lg', k === 1 ? 'bg-primary-soft text-primary' : 'text-muted-foreground')}><I className="size-5" /></span>)}</div>
       <div className="min-w-0 p-4 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div aria-live="polite"><p className="text-muted-foreground">{left.length ? t(`${n(left.length)} জনের কাছে বাকি`, `${left.length} students owe`) : t('সবার বেতন জমা', 'Everyone has paid')}</p><p data-testid="demo-due" className={cn('tnum text-5xl leading-tight font-extrabold', due ? 'text-due' : 'text-paid')}>{taka(due)}</p></div>
-          <div className="w-full sm:w-56"><p className="tnum flex justify-between text-sm"><span className="text-muted-foreground">{t('এ মাসে আদায়', 'Collected')}</span><b>{taka(got)}</b></p><div className="mt-2 h-2.5 overflow-hidden rounded-full bg-due/20"><div className="h-full rounded-full bg-paid transition-[width] duration-500" style={{ width: `${(got / (got + due)) * 100}%` }} /></div></div>
+          <div className="w-full sm:w-56"><p className="tnum flex justify-between text-sm"><span className="text-muted-foreground">{t('এ মাসে আদায়', 'Collected')}</span><b>{taka(got)}</b></p><div className="mt-2 h-2.5 overflow-hidden rounded-full bg-due/20"><div className="h-full rounded-full bg-linear-to-r from-[#0f8f7e] to-paid transition-[width] duration-500" style={{ width: `${(got / (got + due)) * 100}%` }} /></div></div>
         </div>
         <ul className="mt-5 divide-y border-t">
           {PEOPLE.map((x, k) => { const done = paid.includes(k); return (
@@ -82,11 +86,11 @@ export function Pricing({ lang }: { lang: Lang }) {
       <div className="max-w-xl"><label htmlFor="students" className="flex items-baseline justify-between gap-4 text-lg"><span>{t('আপনার শিক্ষার্থী কতজন?', 'How many students do you have?')}</span><output htmlFor="students" className="tnum text-3xl font-extrabold">{n(count)}</output></label>
         <input id="students" type="range" min={20} max={PLANS.PLUS.limit} step={10} value={count} onChange={(e) => setCount(Number(e.target.value))} className="mt-2 h-11 w-full cursor-pointer accent-primary" /></div>
       <div className="grid gap-4 md:grid-cols-3">{PLAN_KEYS.map((k) => { const p = PLANS[k], on = k === mine; return (
-        <div key={k} data-on={on} className={cn('flex flex-col rounded-2xl p-6 transition-colors duration-300 lg:p-8', on ? 'bg-primary text-white' : 'bg-background')}>
+        <div key={k} data-on={on} className={cn('flex flex-col rounded-2xl p-6 transition-colors duration-300 lg:p-8', on ? 'brand-gradient text-white shadow-[0_24px_50px_-18px_rgb(33_80_210/0.6)]' : 'border bg-card')}>
           <div className="flex min-h-8 items-center justify-between gap-3"><h3 className="text-xl font-bold">{p.name[i]}</h3>{on && <span className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-primary">{t('আপনার জন্য', 'Fits you')}</span>}</div>
-          <p className={on ? 'text-[#e3e9ff]' : 'text-muted-foreground'}>{t(`${n(p.limit)} জন শিক্ষার্থী পর্যন্ত`, `Up to ${p.limit} students`)}</p>
-          <p className="tnum mt-8 text-5xl font-extrabold">{taka(p.monthly)}<span className={cn('text-base font-medium', on ? 'text-[#e3e9ff]' : 'text-muted-foreground')}>/{t('মাস', 'month')}</span></p>
-          <p className={cn('tnum mt-2', on ? 'text-[#e3e9ff]' : 'text-muted-foreground')}>{t(`বছরে ${taka(p.yearly)}, ২ মাস ফ্রি`, `${taka(p.yearly)} a year, 2 months free`)}</p>
+          <p className={on ? 'text-white' : 'text-muted-foreground'}>{t(`${n(p.limit)} জন শিক্ষার্থী পর্যন্ত`, `Up to ${p.limit} students`)}</p>
+          <p className="tnum mt-8 text-5xl font-extrabold">{taka(p.monthly)}<span className={cn('text-base font-medium', on ? 'text-white' : 'text-muted-foreground')}>/{t('মাস', 'month')}</span></p>
+          <p className={cn('tnum mt-2', on ? 'text-white' : 'text-muted-foreground')}>{t(`বছরে ${taka(p.yearly)}, ২ মাস ফ্রি`, `${taka(p.yearly)} a year, 2 months free`)}</p>
           <a href="/signup" className={cn('mt-8 flex min-h-12 items-center justify-center rounded-lg font-bold transition-colors', on ? 'bg-white text-primary hover:bg-white/90' : 'border border-input bg-card hover:border-primary hover:text-primary')}>{t('ফ্রি শুরু করুন', 'Start free')}</a>
         </div>); })}</div>
     </div>

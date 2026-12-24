@@ -1,4 +1,5 @@
-import '@fontsource-variable/anek-bangla';
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/noto-sans-bengali';
 import type { Metadata, Viewport } from 'next';
 import type { Lang } from '@batchkhata/shared/client';
 import { site } from '@/lib/site';
@@ -14,4 +15,4 @@ export function siteMetadata(lang: Lang): Metadata {
     openGraph: { title, description, type: 'website', siteName: 'BatchKhata', locale: bn ? 'bn_BD' : 'en_US', images: [{ url: '/og.png', width: 1200, height: 630 }] }, twitter: { card: 'summary_large_image' },
   };
 }
-export const SiteLayout = ({ lang, children }: { lang: Lang; children: React.ReactNode }) => <html lang={lang}><body className="bg-card">{children}</body></html>;
+export const SiteLayout = ({ lang, children }: { lang: Lang; children: React.ReactNode }) => <html lang={lang}><body className="bg-card font-site [word-spacing:normal]">{children}</body></html>;

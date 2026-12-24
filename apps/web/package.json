@@ -15,6 +15,8 @@
   "dependencies": {
     "@batchkhata/shared": "workspace:*",
     "@fontsource-variable/anek-bangla": "5.3.1",
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/noto-sans-bengali": "5.3.1",
     "@tanstack/react-query": "5.108.9",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
