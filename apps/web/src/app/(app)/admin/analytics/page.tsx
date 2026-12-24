@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { PLANS, type AccessState, type Plan } from '@batchkhata/shared/client';
 import { Load, Select } from '@/components/app/bits';
-import { BarList, Columns } from '@/components/admin/charts';
+import { BarList, Columns } from '@/components/panel/charts';
 import { AdminPage, Kpi, Panel, STATE } from '@/components/admin/ui';
 import { useApi } from '@/lib/data';
 import { useI18n } from '@/lib/i18n';

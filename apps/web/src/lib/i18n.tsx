@@ -14,6 +14,8 @@ const make = (lang: Lang) => ({
   n: (x: number | string) => (lang === 'bn' ? toBnDigits(x) : String(x)),
   taka: (paisa: number) => formatTaka(paisa, lang),
   month: (m: string) => formatMonth(m, lang),
+  /** Just the name, short enough to stand under a chart. */
+  monthShort: (m: string) => { const s = formatMonth(m, lang).split(' ')[0]!; return lang === 'bn' ? s : s.slice(0, 3); },
   date: (d: string) => formatDate(d, lang),
   time: (iso: string) => {
     const d = new Date(new Date(iso).getTime() + 6 * 3600_000).toISOString();

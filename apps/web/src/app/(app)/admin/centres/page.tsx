@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { localPhone, PLAN_KEYS, PLANS, type AccessState, type Plan } from '@batchkhata/shared/client';
 import { Load, Select } from '@/components/app/bits';
-import { DataTable } from '@/components/admin/table';
+import { DataTable } from '@/components/panel/table';
 import { AdminPage, STATE, StateBadge, useDay } from '@/components/admin/ui';
 import { Input } from '@/components/ui/input';
 import { useApi } from '@/lib/data';

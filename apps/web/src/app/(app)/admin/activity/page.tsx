@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Load, Select } from '@/components/app/bits';
-import { DataTable } from '@/components/admin/table';
+import { DataTable } from '@/components/panel/table';
 import { ACTION, AdminPage, type Event } from '@/components/admin/ui';
 import { useApi } from '@/lib/data';
 import { useI18n } from '@/lib/i18n';

@@ -3,7 +3,7 @@ import { Building2, GraduationCap, MessageSquare, Repeat, Wallet } from 'lucide-
 import Link from 'next/link';
 import type { AccessState } from '@batchkhata/shared/client';
 import { Load } from '@/components/app/bits';
-import { BarList, Columns } from '@/components/admin/charts';
+import { BarList, Columns } from '@/components/panel/charts';
 import { type Overview, useAttention } from '@/components/admin/overview';
 import { ACTION, AdminPage, Kpi, Panel, PanelLink, STATE } from '@/components/admin/ui';
 import { useApi } from '@/lib/data';

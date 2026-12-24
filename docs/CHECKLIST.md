@@ -1,6 +1,6 @@
 # Checklist
 
-Checked on 23 December 2026. `[x]` = built **and** proven by an automatic test or a run I looked at. `[ ]` = not done; the reason is given.
+Checked on 24 December 2026. `[x]` = built **and** proven by an automatic test or a run I looked at. `[ ]` = not done; the reason is given.
 Tests: **unit** `packages/shared/test`, **api** `apps/api/test`, **browser** `apps/web/e2e`.
 
 ## Requirements
@@ -34,6 +34,7 @@ Tests: **unit** `packages/shared/test`, **api** `apps/api/test`, **browser** `ap
 
 - [x] Every owner page fits 8 screen sizes, 320 px phone to 1920 px desktop, phone sideways and tablet too, no console errors
 - [x] Desktop uses the full width: number cards, collection chart, side panels
+- [x] Owner panel: grouped menu, New button, alerts, analytics, five reports with Excel (api centre, browser owner). Report print layout is built, not tried on paper
 - [x] Landing page: all sections, real screenshots, both languages, share image, privacy, terms
 - [x] Landing says SMS is "coming soon" until `SMS_LIVE=true`; no invented customers or numbers
 - [x] New owner reaches a saved payment in under 3 minutes (scripted run)

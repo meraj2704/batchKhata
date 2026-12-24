@@ -72,16 +72,16 @@ export default function Messages() {
   const q = useApi<SmsSummary>('/sms/summary');
   const [tab, setTab] = useState<'notice' | 'history' | 'templates' | 'balance'>(canWrite ? 'notice' : 'history');
   return (
-    <Page title={t('এসএমএস', 'SMS')}>
+    <Page wide title={t('এসএমএস', 'SMS')} sub={t('নোটিশ পাঠান, কী গেছে দেখুন, লেখা বদলান', 'Send a notice, see what went out, change the texts')}>
       <Load q={q}>{(s) => (
-        <>
-          <Card className="flex items-center justify-between gap-3"><div><p className="text-muted-foreground">{t('ব্যালেন্স', 'Balance')}</p><p className={cn('tnum text-3xl font-bold', s.balancePaisa < s.lowBalancePaisa && 'text-due')}>{taka(s.balancePaisa)}</p></div><p className="text-right text-sm text-muted-foreground">{t(`প্রায় ${n(Math.floor(s.balancePaisa / s.pricePaisa))}টি এসএমএস`, `About ${Math.floor(s.balancePaisa / s.pricePaisa)} SMS`)}<br />{t(`প্রতিটি ${taka(s.pricePaisa)}`, `${taka(s.pricePaisa)} each`)}</p></Card>
-          <div role="tablist" className="grid grid-cols-4 gap-1 rounded-md bg-secondary p-1">{([['notice', t('নোটিশ', 'Notice')], ['history', t('পাঠানো', 'History')], ['templates', t('লেখা', 'Texts')], ['balance', t('টপ-আপ', 'Top-up')]] as const).map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('min-h-10 rounded-sm text-sm font-medium', tab === k && 'bg-card shadow-card')}>{v}</button>)}</div>
+        <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem] lg:gap-5">
+          <Card className="flex items-center justify-between gap-3 lg:order-2 lg:sticky lg:top-22 lg:flex-col lg:items-stretch lg:p-5"><div><p className="text-muted-foreground">{t('ব্যালেন্স', 'Balance')}</p><p className={cn('tnum text-3xl font-bold', s.balancePaisa < s.lowBalancePaisa && 'text-due')}>{taka(s.balancePaisa)}</p></div><p className="text-sm text-muted-foreground max-lg:text-right">{t(`প্রায় ${n(Math.floor(s.balancePaisa / s.pricePaisa))}টি এসএমএস`, `About ${Math.floor(s.balancePaisa / s.pricePaisa)} SMS`)}<br />{t(`প্রতিটি ${taka(s.pricePaisa)}`, `${taka(s.pricePaisa)} each`)}</p></Card>
+          <div className="min-w-0 space-y-4"><div role="tablist" className="grid grid-cols-4 gap-1 rounded-md bg-secondary p-1">{([['notice', t('নোটিশ', 'Notice')], ['history', t('পাঠানো', 'History')], ['templates', t('লেখা', 'Texts')], ['balance', t('টপ-আপ', 'Top-up')]] as const).map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('min-h-10 rounded-sm text-sm font-medium', tab === k && 'bg-card shadow-card')}>{v}</button>)}</div>
           {tab === 'notice' && (canWrite ? <Notice price={s.pricePaisa} /> : <Empty>{t('মেয়াদ শেষ, নোটিশ পাঠানো যাবে না।', 'Your plan has ended, so notices are off.')}</Empty>)}
           {tab === 'history' && <History />}
           {tab === 'templates' && <div className="space-y-3">{s.templates.map((x) => <Template key={x.type} x={x} smsName={s.smsName} price={s.pricePaisa} />)}</div>}
-          {tab === 'balance' && <div className="space-y-4"><PayInfo what={t('এসএমএস টপ-আপ', 'SMS top-up')} /><Section title={t('আগের টপ-আপ', 'Past top-ups')}>{!s.topups.length ? <Empty>{t('এখনও টপ-আপ হয়নি।', 'No top-ups yet.')}</Empty> : <ul className="khata">{s.topups.map((l) => <li key={l.id} className="tnum flex min-h-12 items-center justify-between gap-3 px-4"><span>{date(l.createdAt.slice(0, 10))}<span className="ml-2 text-sm text-muted-foreground">{l.reason === 'TRIAL' ? t('ট্রায়ালের উপহার', 'Trial credit') : l.note}</span></span><b>{taka(l.amountPaisa)}</b></li>)}</ul>}</Section></div>}
-        </>
+          {tab === 'balance' && <div className="space-y-4"><PayInfo what={t('এসএমএস টপ-আপ', 'SMS top-up')} /><Section title={t('আগের টপ-আপ', 'Past top-ups')}>{!s.topups.length ? <Empty>{t('এখনও টপ-আপ হয়নি।', 'No top-ups yet.')}</Empty> : <ul className="khata">{s.topups.map((l) => <li key={l.id} className="tnum flex min-h-12 items-center justify-between gap-3 px-4"><span>{date(l.createdAt.slice(0, 10))}<span className="ml-2 text-sm text-muted-foreground">{l.reason === 'TRIAL' ? t('ট্রায়ালের উপহার', 'Trial credit') : l.note}</span></span><b>{taka(l.amountPaisa)}</b></li>)}</ul>}</Section></div>}</div>
+        </div>
       )}</Load>
     </Page>
   );

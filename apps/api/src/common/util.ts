@@ -9,6 +9,8 @@ export const thisMonth = () => dhakaMonth(clock.now());
 /** Database `date` columns travel as UTC midnight. */
 export const toDb = (date: string) => new Date(`${date}T00:00:00Z`);
 export const fromDb = (d: Date) => d.toISOString().slice(0, 10);
+/** Database times have no zone and are UTC, so raw SQL compares them as plain text. */
+export const sqlTime = (d: Date) => d.toISOString().slice(0, 23).replace('T', ' ');
 
 const STATUS: Partial<Record<ErrorCode, number>> = {
   VALIDATION: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, READ_ONLY: 403, SUSPENDED: 403, NO_CENTRE: 403, SIGNUP_CLOSED: 403, PHONE_NOT_VERIFIED: 403,

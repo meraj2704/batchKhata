@@ -1,7 +1,7 @@
 import { Controller, Get, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
-import { addMonths, dhakaDate, dhakaStart, localPhone } from '@batchkhata/shared';
+import { addDays, addMonths, dhakaDate, dhakaStart, localPhone, weekday } from '@batchkhata/shared';
 import { Db } from '../common/db';
 import { Everyone, Me, type CentreCtx } from '../common/http';
 import { audit } from '../common/services';
@@ -19,14 +19,25 @@ export class ReportsController {
     const month = thisMonth();
     const [sessions, batches] = await Promise.all([
       this.db.t.attendanceSession.findMany({ where: { centreId, date: toDb(today()), batch: scope }, include: { records: { where: { status: 'ABSENT' }, select: { studentId: true } } } }),
-      this.db.t.batch.findMany({ where: { ...scope, archivedAt: null }, select: { id: true, isSample: true } }),
+      this.db.t.batch.findMany({ where: { ...scope, archivedAt: null }, orderBy: [{ startTime: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, days: true, isSample: true } }),
     ]);
-    const base = { date: today(), month, absentToday: new Set(sessions.flatMap((s) => s.records.map((r) => r.studentId))).size, attendanceDone: sessions.length, batches: batches.length };
+    const base = { date: today(), month, absentToday: new Set(sessions.flatMap((s) => s.records.map((r) => r.studentId))).size, attendanceDone: sessions.length, batches: batches.length, toMark: batches.filter((b) => b.days.includes(weekday(today())) && !sessions.some((x) => x.batchId === b.id)).map((b) => ({ id: b.id, name: b.name })) };
     if (me.role === 'TEACHER') return { ...base, office: null };
+    // An assistant's own takings only, the same rule as on the daily cash page.
+    const mine = me.role === 'OWNER' ? {} : { collectedById: me.memberId };
+    // Last month up to the same day, so the comparison is fair in the middle of a month.
+    const last = addMonths(month, -1);
+    const until = addDays(`${last}-01`, Number(today().slice(8)));
+    const [billed, todaySum, before, recent] = await Promise.all([
+      this.db.t.due.aggregate({ where: { centreId, month, kind: 'MONTHLY' }, _sum: { amountPaisa: true, paidPaisa: true, writtenOffPaisa: true } }),
+      this.db.t.payment.aggregate({ where: { centreId, ...mine, createdAt: { gte: dhakaStart(today()) } }, _sum: { amountPaisa: true } }),
+      this.db.t.payment.aggregate({ where: { centreId, createdAt: { gte: dhakaStart(`${last}-01`), lt: dhakaStart(until > `${month}-01` ? `${month}-01` : until) } }, _sum: { amountPaisa: true } }),
+      this.db.t.payment.findMany({ where: { centreId, ...mine }, orderBy: [{ createdAt: 'desc' }, { receiptNo: 'desc' }], take: 6, select: { id: true, receiptNo: true, kind: true, amountPaisa: true, method: true, createdAt: true, student: { select: { name: true, no: true } } } }),
+    ]);
     const [paid, dues, monthDues, newStudents, active, sample, realStudents, payments, teachers] = await Promise.all([
       this.db.t.payment.aggregate({ where: { centreId, createdAt: { gte: dhakaStart(`${month}-01`) } }, _sum: { amountPaisa: true } }),
       this.db.t.due.aggregate({ where: { centreId }, _sum: { amountPaisa: true, paidPaisa: true, writtenOffPaisa: true } }),
-      this.db.t.due.groupBy({ by: ['studentId'], where: { centreId, status: { in: ['UNPAID', 'PARTIAL'] } } }),
+      this.db.t.due.groupBy({ by: ['studentId'], where: { centreId, status: { in: ['UNPAID', 'PARTIAL'] } }, _sum: { amountPaisa: true, paidPaisa: true, writtenOffPaisa: true }, _count: true }),
       this.db.t.student.count({ where: { centreId, status: 'ACTIVE', createdAt: { gte: dhakaStart(`${month}-01`) } } }),
       this.db.t.student.count({ where: { centreId, status: 'ACTIVE' } }), this.db.t.student.count({ where: { centreId, isSample: true } }),
       this.db.t.student.count({ where: { centreId, isSample: false } }), this.db.t.payment.count({ where: { centreId, student: { isSample: false } } }),
@@ -38,11 +49,16 @@ export class ReportsController {
       const s = await this.db.t.payment.aggregate({ where: { centreId, createdAt: { gte: dhakaStart(`${m}-01`), lt: dhakaStart(`${addMonths(m, 1)}-01`) } }, _sum: { amountPaisa: true } });
       return { month: m, collectedPaisa: s._sum.amountPaisa ?? 0 };
     }));
+    const owed = (x: { _sum: { amountPaisa: number | null; paidPaisa: number | null; writtenOffPaisa: number | null } }) => (x._sum.amountPaisa ?? 0) - (x._sum.paidPaisa ?? 0) - (x._sum.writtenOffPaisa ?? 0);
+    const top = monthDues.map((x) => ({ id: x.studentId, fees: x._count, duePaisa: owed(x) })).sort((a, b) => b.duePaisa - a.duePaisa).slice(0, 5);
+    const names = new Map((await this.db.t.student.findMany({ where: { centreId, id: { in: top.map((x) => x.id) } }, select: { id: true, no: true, name: true } })).map((x) => [x.id, x]));
     const invited = teachers || (await this.db.t.invitation.count({ where: { centreId } }));
     return {
       ...base,
       office: {
-        collectedPaisa: paid._sum.amountPaisa ?? 0, duePaisa: (dues._sum.amountPaisa ?? 0) - (dues._sum.paidPaisa ?? 0) - (dues._sum.writtenOffPaisa ?? 0), studentsDue: monthDues.length, newStudents, activeStudents: active, hasSample: sample > 0, trend,
+        collectedPaisa: paid._sum.amountPaisa ?? 0, duePaisa: owed(dues), studentsDue: monthDues.length, newStudents, activeStudents: active, hasSample: sample > 0, trend,
+        billedPaisa: (billed._sum.amountPaisa ?? 0) - (billed._sum.writtenOffPaisa ?? 0), billedPaidPaisa: billed._sum.paidPaisa ?? 0, todayPaisa: todaySum._sum.amountPaisa ?? 0, collectedBeforePaisa: before._sum.amountPaisa ?? 0,
+        topDues: top.map((x) => ({ ...x, no: names.get(x.id)!.no, name: names.get(x.id)!.name })), recent,
         steps: { batch: batches.some((b) => !b.isSample), students: realStudents > 0, payment: payments > 0, invite: !!invited },
       },
     };

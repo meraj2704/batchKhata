@@ -130,3 +130,47 @@ test('a student in no batch is marked as left from the menu', async ({ page }) =
   await page.getByRole('dialog').getByRole('button', { name: 'চলে গেছে' }).click();
   await expect(page.getByText(/· চলে গেছে/)).toBeVisible();
 });
+
+test('owner panel: menu, new button, alerts, analytics, reports with Excel', async ({ page }) => {
+  const errors = watch(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const { api } = await owner(page);
+  const { id: b } = await api('post', '/batches', batchBody());
+  const s = await student(api, b, 'নুসরাত');
+  await api('post', '/fees/payments', { studentId: s, amountPaisa: 60_000, method: 'BKASH', idempotencyKey: randomUUID() });
+  await page.goto('/app');
+  await expect(page.getByRole('progressbar', { name: 'এ মাসের বেতন আদায়' })).toHaveAttribute('aria-valuenow', '40');
+  await page.getByRole('button', { name: 'খবর: ১' }).click();
+  await page.getByRole('menuitem', { name: /১টি ব্যাচের আজকের হাজিরা বাকি/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'হাজিরা' })).toBeVisible();
+  // The New button opens the form also when its page is already open, and again after closing it.
+  for (let k = 0; k < 2; k++) {
+    await page.getByRole('button', { name: 'নতুন', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'ব্যাচ' }).click();
+    await expect(page.getByRole('dialog')).toContainText('নতুন ব্যাচ');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  const menu = page.getByRole('navigation', { name: 'মেনু' });
+  await menu.getByRole('link', { name: 'বিশ্লেষণ' }).click();
+  await expect(page.getByRole('button', { name: /আদায় ৳৬০০, এখনও বাকি ৳৯০০/ })).toBeVisible();
+  await menu.getByRole('link', { name: 'রিপোর্ট' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'নুসরাত' })).toContainText('বিকাশ');
+  await page.getByRole('tab', { name: /বকেয়া/ }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'নুসরাত' })).toContainText('৳৯০০');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'এক্সেল' }).click()]);
+  expect(file.suggestedFilename()).toBe('batchkhata-dues.xlsx');
+  expect(errors).toEqual([]);
+});
+test('dues search finds a student by phone, and reminds only who is shown', async ({ page }) => {
+  const { api } = await owner(page);
+  const { id: b } = await api('post', '/batches', batchBody());
+  await student(api, b, 'অনিক');
+  await api('post', '/students', { name: 'বীথি', guardianPhone: '01712345678', enrolment: { batchId: b, startDate: new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10) } });
+  await page.goto('/app/dues');
+  await expect(page.getByRole('button', { name: '২ জনকে মনে করান' })).toBeVisible();
+  await page.getByPlaceholder('নাম, নম্বর বা ফোন').fill('০১৭১২৩৪');
+  await expect(page.getByTestId('dues-list').getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByTestId('dues-list')).toContainText('বীথি');
+  await expect(page.getByRole('button', { name: '১ জনকে মনে করান' })).toBeVisible();
+});

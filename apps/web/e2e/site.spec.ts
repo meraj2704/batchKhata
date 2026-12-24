@@ -42,13 +42,13 @@ for (const [width, height, lang] of sizes) test(`every page fits ${width}x${heig
   const cash = await api<{ payments: { id: string }[] }>('get', '/fees/cash');
   await page.setViewportSize({ width, height });
   await page.addInitScript((l) => localStorage.setItem('bk_lang', l), lang);
-  const paths = ['/', '/en', '/login', '/signup', '/forgot', '/privacy', '/en/terms', '/app', '/app/dues', `/app/pay?student=${s!.id}`, `/app/receipt?id=${cash.payments[0]!.id}`, '/app/cash', '/app/students', '/app/students/new', '/app/students/import', `/app/students/${s!.id}`, '/app/batches', '/app/attendance', '/app/attendance/report', '/app/exams', `/app/exams/${e!.id}`, '/app/messages', '/app/staff', '/app/billing', '/app/settings', '/app/history', '/app/more', '/app/account'];
+  const paths = ['/', '/en', '/login', '/signup', '/forgot', '/privacy', '/en/terms', '/app', '/app/dues', `/app/pay?student=${s!.id}`, `/app/receipt?id=${cash.payments[0]!.id}`, '/app/cash', '/app/analytics', '/app/reports', '/app/reports?kind=dues', '/app/reports?kind=attendance', '/app/students', '/app/students/new', '/app/students/import', `/app/students/${s!.id}`, '/app/batches', '/app/attendance', '/app/attendance/report', '/app/exams', `/app/exams/${e!.id}`, '/app/messages', '/app/staff', '/app/billing', '/app/settings', '/app/history', '/app/more', '/app/account'];
   for (const p of paths) {
     await page.goto(p);
     await expect(page.locator('h1').first()).toBeVisible();
     await expect(page.locator('[role=status][aria-label]')).toHaveCount(0);
     await expect(page.getByText(/আবার চেষ্টা করুন|Try again/), p).toHaveCount(0);
-    if (p.startsWith('/app')) await expect(page.getByText(/ট্রায়ালের ৩০ দিন বাকি|30 days left in your free trial/), p).toBeVisible();
+    if (p.startsWith('/app')) await expect(page.getByText(/ট্রায়ালের ৩০ দিন বাকি|30 days left in your free trial|^(৩০ দিন আছে|30 days)$/).filter({ visible: true }), p).toHaveCount(1); // a strip on a phone, the plan card on a computer
     await noOverflow(page, `${p} at ${width}`);
     // Small controls are hard to tap. 32 px is the least we accept; main ones are 44.
     if (width < 768) expect(await page.locator('button:visible, select:visible, input:visible:not([type=checkbox]):not([type=file])').evaluateAll((all) => all.filter((x) => { const r = x.getBoundingClientRect(); return !x.matches('[role=switch],[role=checkbox]') && r.height < 32; }).map((x) => x.outerHTML.slice(0, 120))), `small controls on ${p}`).toEqual([]);

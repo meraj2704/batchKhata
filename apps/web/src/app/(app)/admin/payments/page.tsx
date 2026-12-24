@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { PLANS, type Method, type Plan } from '@batchkhata/shared/client';
 import { Load, methodName, Select } from '@/components/app/bits';
-import { pastRange, RangePick, rangeOk, rangeQuery } from '@/components/admin/range';
-import { DataTable } from '@/components/admin/table';
+import { pastRange, RangePick, rangeOk, rangeQuery } from '@/components/panel/range';
+import { DataTable } from '@/components/panel/table';
 import { AdminPage, Kpi, PanelLink, useDay } from '@/components/admin/ui';
 import { useApi } from '@/lib/data';
 import { useI18n } from '@/lib/i18n';

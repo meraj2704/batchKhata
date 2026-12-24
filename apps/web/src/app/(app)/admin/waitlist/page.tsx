@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Load } from '@/components/app/bits';
-import { DataTable } from '@/components/admin/table';
+import { DataTable } from '@/components/panel/table';
 import { AdminPage, useDay } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';

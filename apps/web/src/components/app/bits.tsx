@@ -14,15 +14,15 @@ import { useI18n, type I18n } from '@/lib/i18n';
 import type { Due, SmsStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-export function Page({ title, sub, back, action, children, className, wide }: { title: ReactNode; sub?: ReactNode; back?: string; action?: ReactNode; children: ReactNode; className?: string; wide?: boolean }) {
+export function Page({ title, sub, back, action, children, className, wide }: { title?: ReactNode; sub?: ReactNode; back?: string; action?: ReactNode; children: ReactNode; className?: string; wide?: boolean }) {
   const { t } = useI18n();
   return (
-    <div className={cn('mx-auto w-full max-w-6xl p-4 pb-28 md:pb-10 lg:px-6 lg:pt-6', className)}><div className={cn('space-y-4', !wide && 'max-w-3xl')}>
-      <header className="flex min-h-11 items-center gap-2">
-        {back && <Button asChild variant="ghost" size="icon" className="no-print -ml-2"><Link href={back} aria-label={t('পেছনে', 'Back')}><ArrowLeft /></Link></Button>}
+    <div className={cn('mx-auto w-full max-w-7xl p-4 pb-28 md:pb-10 lg:px-6 lg:pt-6', className)}><div className={cn('space-y-4 lg:space-y-5', !wide && 'max-w-3xl')}>
+      {title && <header className="flex min-h-11 items-center gap-2">
+        {back && <Button asChild variant="ghost" size="icon" className={cn('no-print -ml-2', back === '/app/more' && 'md:hidden')}><Link href={back} aria-label={t('পেছনে', 'Back')}><ArrowLeft /></Link></Button>}
         <div className="min-w-0 flex-1"><h1 className="text-2xl leading-tight font-bold break-words">{title}</h1>{sub && <p className="text-sm text-muted-foreground">{sub}</p>}</div>
         {action && <div className="no-print flex shrink-0 gap-2">{action}</div>}
-      </header>
+      </header>}
       {children}
     </div></div>
   );

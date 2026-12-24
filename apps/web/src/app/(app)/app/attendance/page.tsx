@@ -1,6 +1,6 @@
 'use client';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight, X } from 'lucide-react';
+import { CalendarCheck, ChartColumn, Check, ChevronRight, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -50,7 +50,7 @@ function Sheet({ day, b, back }: { day: AttendanceDay; b: AttendanceBatch; back:
         <ul className="khata">{b.students.map((s) => { const a = absent.has(s.id); return (
           <li key={s.id}><button type="button" aria-pressed={a} onClick={() => toggle(s.id)} className={cn('flex min-h-14 w-full touch-manipulation items-center gap-3 pr-3 text-left', a && 'bg-due/10')}><span className="tnum w-11 shrink-0 text-center text-sm text-muted-foreground">{n(s.no)}</span><span className={cn('min-w-0 flex-1 truncate font-medium', a && 'text-due')}>{studentName(s, i)}</span><span className={cn('flex items-center gap-1 text-sm font-semibold', a ? 'text-due' : 'text-paid')}>{a ? <><X className="size-5" />{t('অনুপস্থিত', 'Absent')}</> : <Check className="size-5" aria-label={t('উপস্থিত', 'Present')} />}</span></button></li>); })}</ul>
       )}
-      <div className="fixed inset-x-0 bottom-14 z-30 border-t bg-card/90 p-3 backdrop-blur md:bottom-0 md:left-60"><div className="mx-auto max-w-6xl lg:px-3"><div className="max-w-3xl space-y-1">
+      <div className="fixed inset-x-0 bottom-14 z-30 border-t bg-card/90 p-3 backdrop-blur md:bottom-0 md:left-60"><div className="mx-auto max-w-7xl lg:px-3"><div className="max-w-3xl space-y-1">
         <Busy busy={busy} size="lg" className="w-full" disabled={!b.students.length} onClick={confirm}>{count ? t(`${n(count)} জন অনুপস্থিত, নিশ্চিত করুন`, `Confirm, ${count} absent`) : t('সবাই উপস্থিত, নিশ্চিত করুন', 'Confirm, all present')}</Busy>
         {day.smsOn && count > 0 && <p className="text-center text-sm text-muted-foreground">{me.smsTestMode ? t('টেস্ট মোড: এসএমএস পাঠানো হবে না', 'Test mode: SMS will not be sent') : teacher ? t('অভিভাবকেরা এসএমএস পাবেন', 'Guardians will get an SMS') : t(`অভিভাবকেরা এসএমএস পাবেন, খরচ প্রায় ${taka(count * day.pricePaisa)}`, `Guardians will get an SMS, about ${taka(count * day.pricePaisa)}`)}</p>}
       </div></div></div>
@@ -80,16 +80,15 @@ export default function Attendance() {
   const b = day?.batches.find((x) => x.id === open);
   if (day && b) return <Sheet key={`${b.id}${day.date}`} day={day} b={b} back={() => setOpen(null)} />;
   return (
-    <Page title={t('হাজিরা', 'Attendance')}>
+    <Page wide title={t('হাজিরা', 'Attendance')} action={<Button asChild variant="outline"><Link href="/app/attendance/report"><ChartColumn />{t('মাসের হিসাব', 'Monthly report')}</Link></Button>}>
       <Problems />
-      <Input type="date" aria-label={t('তারিখ', 'Date')} min={addDays(today, -7)} max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+      <Input type="date" className="md:max-w-xs" aria-label={t('তারিখ', 'Date')} min={addDays(today, -7)} max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       <Load q={{ ...q, data: day }}>{(d) => !d.batches.length ? <Empty action={!teacher && <Button asChild><Link href="/app/batches">{t('ব্যাচ যোগ করুন', 'Add a batch')}</Link></Button>}>{t('কোনো ব্যাচ নেই।', 'No batches.')}</Empty> : (
-        <ul className="khata">{[...d.batches].sort((x, y) => Number(y.scheduled) - Number(x.scheduled)).map((x) => {
+        <ul className="max-lg:khata lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">{[...d.batches].sort((x, y) => Number(y.scheduled) - Number(x.scheduled)).map((x) => {
           const wait = pending.some((p) => p.key === `${me.user.id}:${x.id}:${d.date}`);
-          return <li key={x.id}><button type="button" disabled={!canWrite} onClick={() => setOpen(x.id)} className="flex min-h-16 w-full items-center gap-3 px-4 text-left hover:bg-muted/60"><span className="min-w-0 flex-1 py-2"><span className="block font-semibold">{x.name}</span><span className="block text-sm text-muted-foreground">{t(`${n(x.students.length)} জন`, `${x.students.length} students`)}{!x.scheduled && ` · ${t('আজ ক্লাসের দিন নয়', 'No class this day')}`}</span></span><span className={cn('text-sm font-semibold', wait ? 'text-warn' : x.session ? 'text-paid' : 'text-muted-foreground')}>{wait ? t('জমার অপেক্ষায়', 'Waiting to send') : x.session ? t(`হয়েছে, অনুপস্থিত ${n(x.session.absentIds.length)}`, `Done, ${x.session.absentIds.length} absent`) : t('বাকি', 'Not taken')}</span><ChevronRight className="size-4 text-muted-foreground" /></button></li>;
+          return <li key={x.id}><button type="button" disabled={!canWrite} onClick={() => setOpen(x.id)} className="flex min-h-16 w-full items-center gap-3 px-4 text-left max-lg:hover:bg-muted/60 lg:surface lg:p-4 lg:transition-shadow lg:hover:shadow-lift"><span className={cn('grid size-10 shrink-0 place-items-center rounded-md', x.session ? 'bg-paid-soft text-paid' : x.scheduled ? 'bg-primary-soft text-primary' : 'bg-muted text-muted-foreground')}><CalendarCheck className="size-5" /></span><span className="min-w-0 flex-1 py-2"><span className="block font-semibold">{x.name}</span><span className="block text-sm text-muted-foreground">{t(`${n(x.students.length)} জন`, `${x.students.length} students`)}{!x.scheduled && ` · ${t('আজ ক্লাসের দিন নয়', 'No class this day')}`}</span></span><span className={cn('text-sm font-semibold', wait ? 'text-warn' : x.session ? 'text-paid' : 'text-muted-foreground')}>{wait ? t('জমার অপেক্ষায়', 'Waiting to send') : x.session ? t(`হয়েছে, অনুপস্থিত ${n(x.session.absentIds.length)}`, `Done, ${x.session.absentIds.length} absent`) : t('বাকি', 'Not taken')}</span><ChevronRight className="size-4 text-muted-foreground" /></button></li>;
         })}</ul>
       )}</Load>
-      <Link className="inline-flex min-h-11 items-center font-medium text-primary hover:underline" href="/app/attendance/report">{t('মাসের হাজিরার হিসাব', 'Monthly attendance report')}</Link>
     </Page>
   );
 }

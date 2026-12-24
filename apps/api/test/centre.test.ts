@@ -131,6 +131,54 @@ describe('home, export, sample', () => {
     await c.owner.put(`/attendance/${b}/2026-12-10`, { absentIds: [x], markedAt: '2026-12-10T05:00:00.000Z' });
     expect(await c.owner.get('/home')).toMatchObject({ absentToday: 1, attendanceDone: 1, office: { collectedPaisa: 30_000, duePaisa: 170_000, studentsDue: 2, newStudents: 2, trend: [{ month: '2026-07', collectedPaisa: 0 }, {}, {}, {}, {}, { month: '2026-12', collectedPaisa: 30_000 }], steps: { batch: true, students: true, payment: true, invite: false } } });
   });
+  it('home shows what is billed, who owes most and the last payments; an assistant sees only their own payments', async () => {
+    setNow('2026-11-20T12:00:00+06:00');
+    const c = await t.centre();
+    const b = await c.batch(100_000);
+    const [x, y] = [await c.student(b, { startDate: '2026-11-20' }), await c.student(b, { startDate: '2026-11-20' })];
+    await c.pay(x, 40_000);
+    setNow('2026-12-10T12:00:00+06:00');
+    await t.jobs.createDues();
+    await c.pay(y, 150_000);
+    const helper = await c.staff('ASSISTANT');
+    const o = (await c.owner.get('/home')).office;
+    // y paid November in full and half of December. The November payment on the 20th is later in the month than today, so it is not compared.
+    expect(o).toMatchObject({ billedPaisa: 200_000, billedPaidPaisa: 50_000, todayPaisa: 150_000, collectedBeforePaisa: 0, topDues: [{ id: x, fees: 2, duePaisa: 160_000 }, { id: y, fees: 1, duePaisa: 50_000 }] });
+    expect(o.recent.map((p: { amountPaisa: number }) => p.amountPaisa)).toEqual([150_000, 40_000]);
+    expect((await helper.get('/home')).office).toMatchObject({ todayPaisa: 0, recent: [], duePaisa: 210_000 });
+  });
+  it('insights and reports agree with the payments, dues and attendance', async () => {
+    setNow('2026-11-20T12:00:00+06:00');
+    const c = await t.centre();
+    const b = await c.batch(100_000);
+    const [x, y] = [await c.student(b, { startDate: '2026-11-20' }, { name: 'Xeno' }), await c.student(b, { startDate: '2026-11-20' }, { name: 'Yara' })];
+    await c.pay(x, 40_000);
+    await c.owner.put(`/attendance/${b}/2026-11-20`, { absentIds: [x], markedAt: '2026-11-20T05:00:00.000Z' });
+    setNow('2026-12-10T12:00:00+06:00');
+    await t.jobs.createDues();
+    const wrong = await c.pay(y, 100_000);
+    await c.owner.post(`/fees/payments/${wrong.id}/reverse`, { reason: 'x' });
+    await c.pay(y, 150_000);
+    const i = await c.owner.get('/insights?months=3');
+    expect(i.months).toMatchObject([
+      { month: '2026-10', billedPaisa: 0, collectedPaisa: 0, joined: 0 },
+      { month: '2026-11', billedPaisa: 200_000, paidPaisa: 140_000, collectedPaisa: 40_000, marked: 2, absent: 1, joined: 2, left: 0 },
+      { month: '2026-12', billedPaisa: 200_000, paidPaisa: 50_000, collectedPaisa: 150_000, marked: 0 },
+    ]);
+    expect(i).toMatchObject({ activeStudents: 2, methods: [{ method: 'CASH', amountPaisa: 190_000 }], people: [{ amountPaisa: 190_000 }], ages: [{ duePaisa: 150_000, students: 2 }, { duePaisa: 60_000, students: 1 }, { duePaisa: 0 }, { duePaisa: 0 }], batches: [{ id: b, students: 2, billedPaisa: 400_000, paidPaisa: 190_000, duePaisa: 210_000, marked: 2, absent: 1 }] });
+    const report = (kind: string, more = '') => c.owner.get(`/report?kind=${kind}&lang=en&from=2026-11-01&to=2026-12-31${more}`);
+    expect((await report('collection')).rows.map((r: unknown[]) => [r[1], r[0], r[5], r[6]])).toEqual([['2026-11-20', 'Xeno', 'Payment', 40_000], ['2026-12-10', 'Yara', 'Payment', 100_000], ['2026-12-10', 'Yara', 'Reversal', -100_000], ['2026-12-10', 'Yara', 'Payment', 150_000]]);
+    expect((await report('dues')).rows.map((r: unknown[]) => [r[0], r[3], r[4], r[5]])).toEqual([['Xeno', 'November 2026', 2, 160_000], ['Yara', 'December 2026', 1, 50_000]]);
+    expect((await report('batches')).rows[0].slice(2)).toEqual([2, 400_000, 190_000, 0, 210_000]);
+    expect((await report('attendance')).rows.map((r: unknown[]) => [r[0], ...r.slice(2)])).toEqual([['Xeno', 1, 0, 1, '0%'], ['Yara', 1, 1, 0, '100%']]);
+    expect((await report('students')).rows).toHaveLength(2);
+    expect((await c.owner.get('/report?kind=attendance&from=2026-11-01&to=2026-11-30')).rows[1][5]).toBe('১০০%');
+    expect([await c.owner.fails('get', '/report?kind=other'), await c.owner.fails('get', '/report?from=2026-12-02&to=2026-12-01'), await c.owner.fails('get', '/insights?months=5')]).toEqual(Array(3).fill('400 VALIDATION'));
+    const r = await t.raw('get', '/report/excel?kind=collection&lang=en&from=2026-11-01&to=2026-12-31', undefined, c.owner.cookie).buffer().parse((res, cb) => { const d: Buffer[] = []; res.on('data', (k: Buffer) => d.push(k)); res.on('end', () => cb(null, Buffer.concat(d))); });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(r.body);
+    expect([wb.worksheets[0]!.getRow(2).getCell(7).value, wb.worksheets[0]!.getRow(6).getCell(7).value]).toEqual([400, 1900]);
+  });
   it('M4: export opens and holds every sheet', async () => {
     const c = await t.centre();
     const x = await c.student(await c.batch(100_000), {}, { name: '=1+1' });

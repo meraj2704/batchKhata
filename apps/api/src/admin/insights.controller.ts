@@ -1,13 +1,13 @@
 import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import * as s from '@batchkhata/shared';
 import type { AuditLog, Prisma } from '../generated/prisma/client';
 import { smsTestMode } from '../common/config';
 import { Db } from '../common/db';
 import { PlatformAdmin, Zod } from '../common/http';
-import { AppError, clock, thisMonth, today } from '../common/util';
+import { tableFile, type Col, type Table } from '../common/sheet';
+import { AppError, clock, sqlTime, thisMonth, today } from '../common/util';
 import { XLSX } from '../students/students.controller';
 
 const PAID_BY_HAND: Prisma.SmsLedgerWhereInput = { reason: { in: ['TOPUP', 'ADJUST'] } };
@@ -23,11 +23,7 @@ const analyticsSchema = z.object({ months: z.enum(['3', '6', '12', '24']).defaul
 const usersSchema = z.object({ q: z.string().trim().max(100).default(''), page: z.coerce.number().int().min(1).max(100_000).default(1) });
 const PAGE = 50;
 const METHOD: Record<s.Method, string> = { CASH: 'Cash', BKASH: 'bKash', NAGAD: 'Nagad', BANK: 'Bank' };
-/** Database times have no zone and are UTC, so they are compared as plain text. */
-const sqlTime = (d: Date) => d.toISOString().slice(0, 23).replace('T', ' ');
 const between = (r: Range) => ({ gte: s.dhakaStart(r.from), lt: s.dhakaStart(s.addDays(r.to, 1)) });
-type Col = { label: string; type: 'text' | 'date' | 'money' | 'number' };
-type Cell = string | number | null;
 
 @Controller('admin')
 @PlatformAdmin()
@@ -176,7 +172,7 @@ export class InsightsController {
     return rows.map((l) => this.event(l));
   }
 
-  private async report(kind: string, r: Range): Promise<{ title: string; dated: boolean; columns: Col[]; rows: Cell[][] }> {
+  private async report(kind: string, r: Range): Promise<Table> {
     const text = (label: string): Col => ({ label, type: 'text' }), date = (label: string): Col => ({ label, type: 'date' }), money = (label: string): Col => ({ label, type: 'money' }), number = (label: string): Col => ({ label, type: 'number' });
     const d = (x: Date | null) => (x ? s.dhakaDate(x) : null);
     const planName = (p: string) => s.PLANS[p as s.Plan].name[1], state = (x: string) => ({ TRIAL: 'Trial', ACTIVE: 'Active', GRACE: 'Grace', READ_ONLY: 'Expired', SUSPENDED: 'Suspended' })[x] ?? x;
@@ -201,14 +197,6 @@ export class InsightsController {
   @Get('reports/:kind') show(@Param('kind') kind: string, @Query(new Zod(rangeSchema)) r: Range) { return this.report(this.kind(kind), r); }
   @Get('reports/:kind/excel') async excel(@Param('kind') kind: string, @Query(new Zod(rangeSchema)) r: Range, @Res() res: Response) {
     const x = await this.report(this.kind(kind), r);
-    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(x.title);
-    ws.addRow(x.columns.map((c) => c.label)).font = { bold: true };
-    ws.addRows(x.rows.map((row) => row.map((v, i) => (x.columns[i]!.type === 'money' && typeof v === 'number' ? v / 100 : v))));
-    const sums = x.columns.map((c, i) => (c.type === 'money' || c.type === 'number' ? x.rows.reduce((a, row) => a + Number(row[i] ?? 0), 0) / (c.type === 'money' ? 100 : 1) : null));
-    sums[0] ??= 'Total' as unknown as number;
-    ws.addRow(sums).font = { bold: true };
-    ws.views = [{ state: 'frozen', ySplit: 1 }];
-    ws.columns.forEach((c, i) => { c.width = Math.min(45, Math.max(12, x.columns[i]!.label.length + 3, ...x.rows.slice(0, 200).map((row) => String(row[i] ?? '').length + 2))); });
-    res.attachment(`batchkhata-${kind}-${x.dated ? `${r.from}-to-${r.to}` : today()}.xlsx`).type(XLSX).send(Buffer.from(await wb.xlsx.writeBuffer()));
+    res.attachment(`batchkhata-${kind}-${x.dated ? `${r.from}-to-${r.to}` : today()}.xlsx`).type(XLSX).send(await tableFile(x));
   }
 }

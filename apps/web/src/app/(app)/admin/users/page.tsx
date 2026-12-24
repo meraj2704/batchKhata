@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { Role } from '@batchkhata/shared/client';
 import { Load } from '@/components/app/bits';
-import { DataTable } from '@/components/admin/table';
+import { DataTable } from '@/components/panel/table';
 import { AdminPage, useDay } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

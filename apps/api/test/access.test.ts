@@ -78,6 +78,7 @@ describe('GATE: centre A and centre B', () => {
       expect(res.status, r).toBeLessThan(300);
       expect(JSON.stringify(res.body), r).not.toContain(SECRET);
     }
+    for (const kind of ['collection', 'dues', 'batches', 'attendance', 'students']) expect(JSON.stringify(await b.owner.get(`/report?kind=${kind}`)), kind).not.toContain(SECRET);
     expect(JSON.stringify((await b.owner.get(`/students?batchId=${ids.batch}`)))).toBe('[]');
     expect((await b.owner.get(`/fees/dues?batchId=${ids.batch}&show=all`)).students).toEqual([]);
     expect((await b.owner.get(`/centre/audit?studentId=${ids.student}`)).rows).toEqual([]);
@@ -95,7 +96,7 @@ describe('GATE: centre A and centre B', () => {
 describe('roles', () => {
   const TEACHER = ['GET /students', 'GET /students/:id', 'GET /batches', 'GET /attendance/day', 'PUT /attendance/:batchId/:date', 'GET /attendance/report', 'GET /exams', 'POST /exams', 'PUT /exams/:id', 'GET /exams/:id', 'PUT /exams/:id/marks', 'GET /home'];
   const OWNER_ONLY = ['DELETE /students/:id', 'PUT /enrolments/:id/discount', 'POST /batches', 'PUT /batches/:id', 'DELETE /batches/:id', 'POST /fees/payments/:id/reverse', 'POST /fees/dues/generate', 'POST /fees/dues/:id/adjust', 'POST /fees/dues/:id/write-off', 'POST /fees/dues/:id/undo-write-off', 'PUT /sms/templates',
-    'GET /centre', 'PUT /centre', 'GET /centre/billing', 'PUT /centre/members/:id', 'GET /centre/invitations', 'POST /centre/invitations', 'DELETE /centre/invitations/:id', 'GET /centre/audit', 'POST /centre/sample', 'DELETE /centre/sample', 'GET /export'];
+    'GET /centre', 'PUT /centre', 'GET /centre/billing', 'PUT /centre/members/:id', 'GET /centre/invitations', 'POST /centre/invitations', 'DELETE /centre/invitations/:id', 'GET /centre/audit', 'POST /centre/sample', 'DELETE /centre/sample', 'GET /export', 'GET /insights', 'GET /report', 'GET /report/excel'];
   const inCentre = () => routes().filter((r) => !/ \/(auth|admin|health|webhooks|centres)(\/|$)/.test(r));
   // Guards run before forms are read, so an empty body is enough: 403 means refused by role.
   const refused = async (c: { call: C['owner']['call'] }) => { const out: string[] = []; for (const r of inCentre()) { const [m, p] = split(r); const x = await c.call(m, p.replace(/:\w+/g, uuid()), m === 'get' ? undefined : { nonsense: 1 }); if (x.body?.code === 'FORBIDDEN') out.push(r); } return out.sort(); };

@@ -1,7 +1,7 @@
 'use client';
-import { Plus } from 'lucide-react';
+import { Clock, Layers, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { DAY_LABEL, DAYS, parseTaka, type Day } from '@batchkhata/shared/client';
 import { Busy, Card, Confirm, Empty, Field, Load, Menu, MoneyInput, Page, Select, takaText } from '@/components/app/bits';
@@ -38,16 +38,26 @@ export default function Batches() {
   const { t, n, taka, lang } = useI18n();
   const { owner, canWrite, teacher } = useCentre();
   const q = useBatches();
-  const [edit, setEdit] = useState<Batch | 'new' | null>(useSearchParams().get('new') && owner ? 'new' : null);
+  const router = useRouter();
+  const asked = !!useSearchParams().get('new') && owner && canWrite; // the New button in the header
+  const [picked, setEdit] = useState<Batch | 'new' | null>(null);
+  const edit = picked ?? (asked ? 'new' : null);
+  const close = () => { setEdit(null); if (asked) router.replace('/app/batches', { scroll: false }); };
   const [gone, setGone] = useState<Batch | null>(null);
   const archive = useAction(() => api.del(`/batches/${gone!.id}`), { done: t('ব্যাচ বন্ধ হয়েছে', 'Batch closed'), onDone: () => setGone(null) });
   const clock = (x: string) => { const [h, m] = x.split(':'); return n(`${Number(h) % 12 || 12}:${m}`); };
   return (
     <Page wide title={t('ব্যাচ', 'Batches')} action={owner && canWrite && <Button onClick={() => setEdit('new')}><Plus />{t('যোগ', 'Add')}</Button>}>
       <Load q={q} empty={<Empty action={owner && <Button onClick={() => setEdit('new')}>{t('প্রথম ব্যাচ যোগ করুন', 'Add the first batch')}</Button>}>{teacher ? t('আপনার নামে এখনও কোনো ব্যাচ নেই। মালিককে বলুন।', 'No batch is set for you yet. Ask the owner.') : t('এখনও কোনো ব্যাচ নেই।', 'No batches yet.')}</Empty>}>{(rows) => (
-        <div className="grid gap-2 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">{rows.map((b) => <Card key={b.id} className="flex gap-2 py-3 pr-1"><div className="min-w-0 flex-1"><p className="text-lg font-semibold">{b.name}</p><p className="text-sm text-muted-foreground">{b.subject}{b.teacher && `, ${b.teacher}`}</p><p className="text-sm text-muted-foreground">{b.days.map((d) => DAY_LABEL[d][lang === 'bn' ? 0 : 1]).join(' ')}{b.startTime && ` · ${clock(b.startTime)}${b.endTime ? `–${clock(b.endTime)}` : ''}`}</p><p className="mt-1"><Link className="inline-flex min-h-9 items-center font-medium text-primary hover:underline" href={`/app/attendance/report?batch=${b.id}`}>{t(`${n(b.students)} জন, হাজিরার হিসাব`, `${b.students} students, attendance report`)}</Link></p></div>{b.feePaisa !== undefined && <p className="tnum pt-1 font-bold">{taka(b.feePaisa)}</p>}{owner && canWrite && <Menu items={[{ label: t('বদলান', 'Edit'), onSelect: () => setEdit(b) }, { label: t('ব্যাচ বন্ধ করুন', 'Close batch'), danger: true, onSelect: () => setGone(b) }]} />}</Card>)}</div>
+        <div className="grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">{rows.map((b) => (
+          <Card key={b.id} className="flex flex-col gap-3 lg:p-5">
+            <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-lg brand-gradient text-white"><Layers className="size-5" /></span><div className="min-w-0 flex-1"><p className="text-lg leading-snug font-semibold break-words">{b.name}</p><p className="text-sm text-muted-foreground">{b.subject}{b.teacher && `, ${b.teacher}`}</p>{b.startTime && <span className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground"><Clock className="size-3.5" />{clock(b.startTime)}{b.endTime && `–${clock(b.endTime)}`}</span>}</div>{owner && canWrite && <span className="-mt-2 -mr-3"><Menu items={[{ label: t('বদলান', 'Edit'), onSelect: () => setEdit(b) }, { label: t('ব্যাচ বন্ধ করুন', 'Close batch'), danger: true, onSelect: () => setGone(b) }]} /></span>}</div>
+            <div className="flex flex-wrap items-center gap-1">{DAYS.map((d) => <span key={d} className={cn('rounded-md px-1.5 py-0.5 text-xs font-medium', b.days.includes(d) ? 'bg-primary-soft text-primary' : 'text-muted-foreground/70')}>{DAY_LABEL[d][lang === 'bn' ? 0 : 1]}</span>)}</div>
+            <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3"><p className="text-sm text-muted-foreground"><b className="tnum text-base text-foreground">{n(b.students)}</b> {t('জন', 'students')}{b.feePaisa !== undefined && <>, <b className="tnum text-base text-foreground">{taka(b.feePaisa)}</b>/{t('মাস', 'month')}</>}</p><Link className="inline-flex min-h-9 items-center text-sm font-semibold text-primary hover:underline" href={`/app/attendance/report?batch=${b.id}`}>{t('হাজিরার হিসাব', 'Attendance')}</Link></div>
+          </Card>
+        ))}</div>
       )}</Load>
-      {edit && <BatchForm b={edit === 'new' ? undefined : edit} close={() => setEdit(null)} />}
+      {edit && <BatchForm b={edit === 'new' ? undefined : edit} close={close} />}
       <Confirm open={!!gone} onClose={() => setGone(null)} danger title={t('ব্যাচ বন্ধ করবেন?', 'Close this batch?')} action={t('বন্ধ করুন', 'Close')} busy={archive.isPending} onConfirm={() => archive.mutate()}><p>{t('আগে সব শিক্ষার্থীকে ব্যাচ থেকে সরাতে হবে। পুরোনো হিসাব থাকবে।', 'All students must leave the batch first. Old records stay.')}</p></Confirm>
     </Page>
   );

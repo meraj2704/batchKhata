@@ -15,7 +15,7 @@ export default function Report() {
   const batch = picked || batches.data?.[0]?.id;
   const q = useApi<{ classes: string[]; students: { id: string; no: number; name: string | null; present: number; absent: number }[] }>(batch ? `/attendance/report?batchId=${batch}&month=${month}` : null);
   return (
-    <Page title={t('হাজিরার হিসাব', 'Attendance report')} back="/app/attendance">
+    <Page wide title={t('হাজিরার হিসাব', 'Attendance report')} back="/app/attendance">
       <div className="grid grid-cols-2 gap-2"><Select aria-label={t('ব্যাচ', 'Batch')} value={batch ?? ''} onChange={(e) => setBatch(e.target.value)}>{batches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select><MonthSelect value={month} onChange={setMonth} /></div>
       {batches.data && !batches.data.length ? <Empty>{t('কোনো ব্যাচ নেই।', 'No batches.')}</Empty> : <Load q={q}>{(d) => !d.classes.length ? <Empty>{t('এই মাসে হাজিরা নেওয়া হয়নি।', 'No attendance this month.')}</Empty> : (
         <><p>{t(`${n(d.classes.length)}টি ক্লাস`, `${d.classes.length} classes`)}</p><table className="khata w-full border-collapse"><thead><tr className="border-b text-left text-sm text-muted-foreground"><th className="w-11 py-2" /><th className="py-2 pl-3 font-medium">{t('নাম', 'Name')}</th><th className="px-2 text-right font-medium">{t('উপস্থিত', 'Present')}</th><th className="px-3 text-right font-medium">{t('অনুপস্থিত', 'Absent')}</th></tr></thead>

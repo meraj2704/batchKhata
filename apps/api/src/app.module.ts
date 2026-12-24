@@ -17,6 +17,7 @@ import { ExamsController } from './exams/exams.controller';
 import { FeesController } from './fees/fees.controller';
 import { FeesService } from './fees/fees.service';
 import { JobsService } from './jobs/jobs.service';
+import { CentreInsightsController } from './reports/insights.controller';
 import { ReportsController } from './reports/reports.controller';
 import { SmsGateway } from './sms/gateway';
 import { SmsController, SmsWebhookController } from './sms/sms.controller';
@@ -35,7 +36,7 @@ class HealthController {
 }
 
 @Module({
-  controllers: [HealthController, AuthController, CreateCentreController, CentreController, StudentsController, EnrolmentsController, BatchesController, FeesController, SmsController, SmsWebhookController, AttendanceController, ExamsController, ReportsController, InsightsController, AdminController],
+  controllers: [HealthController, AuthController, CreateCentreController, CentreController, StudentsController, EnrolmentsController, BatchesController, FeesController, SmsController, SmsWebhookController, AttendanceController, ExamsController, ReportsController, CentreInsightsController, InsightsController, AdminController],
   providers: [Db, RateLimit, Mailer, SmsGateway, AuthService, SmsService, FeesService, StudentsService, ImportService, SampleService, JobsService, { provide: APP_GUARD, useClass: AccessGuard }, { provide: APP_FILTER, useClass: ErrorFilter }],
 })
 export class AppModule {}

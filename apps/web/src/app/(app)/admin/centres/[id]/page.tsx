@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { PLANS, type Method, type Plan, type Role } from '@batchkhata/shared/client';
 import { Confirm, Load, methodName } from '@/components/app/bits';
 import { PayForm, TopupForm } from '@/components/admin/forms';
-import { DataTable } from '@/components/admin/table';
+import { DataTable } from '@/components/panel/table';
 import { ACTION, AdminPage, Kpi, Panel, StateBadge, useDay } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

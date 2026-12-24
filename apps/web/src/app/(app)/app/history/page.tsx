@@ -34,7 +34,7 @@ export default function History() {
     return [...new Set([...Object.keys(o), ...Object.keys(w)])].filter((k) => !/Id$/.test(k) && !(o[k] == null && w[k] == null) && !(k in o && k in w && o[k] === w[k])).map((k) => `${label[k] ?? k}: ${k in o && k in w ? `${show(k, o[k])} → ${show(k, w[k])}` : show(k, k in w ? w[k] : o[k])}`);
   };
   return (
-    <Page title={t('পরিবর্তনের ইতিহাস', 'Change history')} back={student ? `/app/students/${student}` : '/app/more'}>
+    <Page wide title={t('পরিবর্তনের ইতিহাস', 'Change history')} back={student ? `/app/students/${student}` : '/app/more'}>
       <Load q={q}>{(d) => !d.rows.length ? <Empty>{t('কোনো ইতিহাস নেই।', 'No history.')}</Empty> : (
         <><ul className="khata">{d.rows.map((r) => <li key={r.id} className="px-4 py-3"><div className="flex flex-wrap justify-between gap-x-3"><b>{action[r.action] ?? r.action}</b><span className="text-sm text-muted-foreground">{r.actorName === 'System' ? t('স্বয়ংক্রিয়', 'Automatic') : r.actorName}, {time(r.createdAt)}</span></div><p className="tnum text-sm break-words">{lines(r).join(' · ')}</p></li>)}</ul>
           {d.total > 50 && <div className="flex items-center justify-between"><Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('নতুন', 'Newer')}</Button><span className="tnum">{n(page)}/{n(Math.ceil(d.total / 50))}</span><Button variant="outline" disabled={page * 50 >= d.total} onClick={() => setPage(page + 1)}>{t('পুরোনো', 'Older')}</Button></div>}</>
